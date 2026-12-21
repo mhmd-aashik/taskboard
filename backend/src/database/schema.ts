@@ -9,11 +9,11 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-export const taskStatusEnum = pgEnum('task_status', [
-  'TODO',
-  'IN_PROGRESS',
-  'DONE',
-]);
+export const taskStatuses = ['TODO', 'IN_PROGRESS', 'DONE'] as const;
+
+export type TaskStatus = (typeof taskStatuses)[number];
+
+export const taskStatusEnum = pgEnum('task_status', taskStatuses);
 
 export const tasks = pgTable(
   'tasks',
