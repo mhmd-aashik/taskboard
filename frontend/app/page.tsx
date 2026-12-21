@@ -1,8 +1,13 @@
+import { AppHeader } from "@/components/app-header";
+import { KanbanBoard } from "@/features/tasks/components/kanban-board";
+
 export default function HomePage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-2 p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">FlowBoard</h1>
-      <p className="text-muted-foreground">Task management starts here.</p>
-    </main>
+    <div className="flex min-h-screen flex-col bg-background">
+      <AppHeader />
+      <main className="flex flex-1 flex-col overflow-hidden">
+        <KanbanBoard />
+      </main>
+    </div>
   );
 }

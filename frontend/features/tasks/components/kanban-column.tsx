@@ -1,0 +1,48 @@
+import { Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Task, TaskStatus } from "../types";
+import { TaskCard } from "./task-card";
+
+const statusDot: Record<TaskStatus, string> = {
+  TODO: "bg-slate-400",
+  IN_PROGRESS: "bg-amber-500",
+  DONE: "bg-emerald-500",
+};
+
+type KanbanColumnProps = {
+  title: string;
+  status: TaskStatus;
+  tasks: Task[];
+};
+
+export function KanbanColumn({ title, status, tasks }: KanbanColumnProps) {
+  return (
+    <section className="flex max-h-[calc(100vh-12rem)] w-[min(85vw,320px)] shrink-0 snap-start flex-col rounded-2xl border bg-muted/40 p-3 lg:w-auto lg:flex-1">
+      <header className="mb-3 flex items-center gap-2 px-1">
+        <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <Badge
+          variant="secondary"
+          className="rounded-full px-2 text-xs text-muted-foreground"
+        >
+          {tasks.length}
+        </Badge>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        {tasks.map((task) => (
+          <TaskCard key={task.id} task={task} />
+        ))}
+      </div>
+
+      <Button
+        variant="ghost"
+        className="mt-3 w-full justify-start gap-2 border border-dashed text-muted-foreground hover:bg-background hover:text-foreground"
+      >
+        <Plus className="size-4" />
+        Add Task
+      </Button>
+    </section>
+  );
+}
