@@ -17,7 +17,8 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTasks } from "../task.hooks";
+import { useReorderTask, useTasks } from "../task.hooks";
+import { groupTasksByStatus, moveTask } from "../task.utils";
 import type { Task, TaskStatus } from "../types";
 import { KanbanColumn } from "./kanban-column";
 import { TaskCardView } from "./task-card";
@@ -44,27 +45,6 @@ const measuringConfiguration = {
   },
 };
 
-type KanbanBoardProps = {
-  onAddTask?: (status: TaskStatus) => void;
-};
-
-function groupTasksByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
-  const grouped: Record<TaskStatus, Task[]> = {
-    TODO: [],
-    IN_PROGRESS: [],
-    DONE: [],
-  };
-
-  for (const task of tasks) {
-    grouped[task.status].push(task);
-  }
-
-  for (const status of Object.keys(grouped) as TaskStatus[]) {
-    grouped[status].sort((a, b) => a.position - b.position);
-  }
-
-  return grouped;
-}
 
 function getDropTarget(
   tasks: Task[],
@@ -93,59 +73,9 @@ function getDropTarget(
   return { status: overTask.status, index };
 }
 
-function moveTask(
-  tasks: Task[],
-  activeId: string,
-  targetStatus: TaskStatus,
-  targetIndex: number,
-): Task[] {
-  const activeTask = tasks.find((task) => task.id === activeId);
-  if (!activeTask) {
-    return tasks;
-  }
-
-  const grouped = groupTasksByStatus(tasks);
-  const sourceStatus = activeTask.status;
-  const sourceTasks = grouped[sourceStatus];
-  const targetTasks = grouped[targetStatus];
-  const sourceIndex = sourceTasks.findIndex((task) => task.id === activeId);
-
-  if (sourceIndex === -1) {
-    return tasks;
-  }
-
-  const [movedTask] = sourceTasks.splice(sourceIndex, 1);
-  const insertIndex = Math.min(
-    Math.max(targetIndex, 0),
-    targetTasks.length,
-  );
-  targetTasks.splice(insertIndex, 0, { ...movedTask, status: targetStatus });
-
-  const positions = new Map<
-    string,
-    { status: TaskStatus; position: number }
-  >();
-
-  for (const status of new Set([sourceStatus, targetStatus])) {
-    grouped[status].forEach((task, index) => {
-      positions.set(task.id, { status, position: index });
-    });
-  }
-
-  return tasks.map((task) => {
-    const next = positions.get(task.id);
-
-    if (!next) {
-      return task;
-    }
-
-    if (task.status === next.status && task.position === next.position) {
-      return task;
-    }
-
-    return { ...task, status: next.status, position: next.position };
-  });
-}
+type KanbanBoardProps = {
+  onAddTask?: (status: TaskStatus) => void;
+};
 
 function boardsAreEqual(a: Task[], b: Task[]): boolean {
   if (a === b) {
@@ -202,6 +132,7 @@ function ColumnSkeleton({ title }: { title: string }) {
 
 export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
   const { data, isLoading, isError, error, refetch } = useTasks();
+  const reorderMutation = useReorderTask();
   const serverTasks = useMemo(() => data ?? [], [data]);
   const [boardTasks, setBoardTasks] = useState<Task[]>(serverTasks);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
@@ -308,31 +239,58 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
     const activeId = String(event.active.id);
     const overId = event.over ? String(event.over.id) : null;
 
-    if (snapshot) {
-      if (!overId) {
-        setBoardTasks(snapshot);
-      } else {
-        const target = getDropTarget(snapshot, overId);
-
-        if (target) {
-          setBoardTasks((current) => {
-            const next = moveTask(
-              snapshot,
-              activeId,
-              target.status,
-              target.index,
-            );
-            return boardsAreEqual(current, next) ? current : next;
-          });
-        } else {
-          setBoardTasks(snapshot);
-        }
-      }
-    }
-
     dragSnapshotRef.current = null;
     setCrossColumnPreview(null);
     setActiveTaskId(null);
+
+    if (!snapshot) {
+      return;
+    }
+
+    if (!overId) {
+      setBoardTasks(snapshot);
+      return;
+    }
+
+    const target = getDropTarget(snapshot, overId);
+    if (!target) {
+      setBoardTasks(snapshot);
+      return;
+    }
+
+    const nextTasks = moveTask(
+      snapshot,
+      activeId,
+      target.status,
+      target.index,
+    );
+    const previousTask = snapshot.find((task) => task.id === activeId);
+    const nextTask = nextTasks.find((task) => task.id === activeId);
+
+    if (!previousTask || !nextTask) {
+      setBoardTasks(snapshot);
+      return;
+    }
+
+    if (
+      previousTask.status === nextTask.status &&
+      previousTask.position === nextTask.position
+    ) {
+      setBoardTasks(snapshot);
+      return;
+    }
+
+    if (reorderMutation.isPending) {
+      setBoardTasks(snapshot);
+      return;
+    }
+
+    setBoardTasks(nextTasks);
+    reorderMutation.mutate({
+      taskId: activeId,
+      targetStatus: nextTask.status,
+      targetPosition: nextTask.position,
+    });
   }
 
   function handleDragCancel() {
@@ -398,6 +356,7 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
               status={column.status}
               tasks={tasksByStatus[column.status]}
               onAddTask={onAddTask}
+              dragDisabled={reorderMutation.isPending}
               placeholder={
                 crossColumnPreview &&
                 activeTask &&

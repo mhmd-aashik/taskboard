@@ -24,6 +24,7 @@ type KanbanColumnProps = {
   status: TaskStatus;
   tasks: Task[];
   onAddTask?: (status: TaskStatus) => void;
+  dragDisabled?: boolean;
   placeholder?: { task: Task; index: number } | null;
 };
 
@@ -40,6 +41,7 @@ export function KanbanColumn({
   status,
   tasks,
   onAddTask,
+  dragDisabled = false,
   placeholder,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
@@ -88,7 +90,7 @@ export function KanbanColumn({
                   {placeholder && placeholder.index === index ? (
                     <TaskPlaceholder task={placeholder.task} />
                   ) : null}
-                  <SortableTaskCard task={task} />
+                  <SortableTaskCard task={task} disabled={dragDisabled} />
                 </Fragment>
               ))}
               {placeholder && placeholder.index >= tasks.length ? (

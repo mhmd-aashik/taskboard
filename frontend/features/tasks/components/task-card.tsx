@@ -143,7 +143,10 @@ function TaskCardComponent({ task }: TaskCardProps) {
 
 export const TaskCard = memo(TaskCardComponent);
 
-export function SortableTaskCard({ task }: TaskCardProps) {
+export function SortableTaskCard({
+  task,
+  disabled = false,
+}: TaskCardProps & { disabled?: boolean }) {
   const {
     attributes,
     listeners,
@@ -154,6 +157,7 @@ export function SortableTaskCard({ task }: TaskCardProps) {
   } = useSortable({
     id: task.id,
     data: { type: "task", status: task.status },
+    disabled,
   });
 
   return (
