@@ -1,5 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
+import type { ReorderTaskDto } from './dto/reorder-task.dto.js';
 import type { UpdateTaskDto } from './dto/update-task.dto.js';
 import { TasksRepository, type Task } from './tasks.repository.js';
 
@@ -47,5 +52,21 @@ export class TasksService {
     }
 
     return task;
+  }
+
+  async reorder(dto: ReorderTaskDto): Promise<Task[]> {
+    const result = await this.repository.reorder(dto);
+
+    if (result.status === 'not-found') {
+      throw new NotFoundException(`Task with id "${dto.taskId}" not found`);
+    }
+
+    if (result.status === 'invalid-position') {
+      throw new BadRequestException(
+        `targetPosition must be between 0 and ${result.maxPosition}`,
+      );
+    }
+
+    return result.tasks;
   }
 }

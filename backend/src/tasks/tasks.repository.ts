@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, max, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import { DRIZZLE_DB, type Database } from '../database/database.module.js';
-import { tasks } from '../database/schema.js';
+import { tasks, type TaskStatus } from '../database/schema.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
+import type { ReorderTaskDto } from './dto/reorder-task.dto.js';
 import type { UpdateTaskDto } from './dto/update-task.dto.js';
 
 export type Task = typeof tasks.$inferSelect;
+
+export type ReorderResult =
+  | { status: 'ok'; tasks: Task[] }
+  | { status: 'not-found' }
+  | { status: 'invalid-position'; maxPosition: number };
 
 @Injectable()
 export class TasksRepository {
@@ -93,6 +99,112 @@ export class TasksRepository {
         );
 
       return task;
+    });
+  }
+
+  async reorder(dto: ReorderTaskDto): Promise<ReorderResult> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext('flowboard:tasks:reorder')::bigint)`,
+      );
+
+      const [task] = await tx
+        .select()
+        .from(tasks)
+        .where(eq(tasks.id, dto.taskId))
+        .for('update');
+
+      if (!task) {
+        return { status: 'not-found' };
+      }
+
+      const statuses: TaskStatus[] =
+        task.status === dto.targetStatus
+          ? [task.status]
+          : [task.status, dto.targetStatus];
+
+      const affectedTasks = await tx
+        .select()
+        .from(tasks)
+        .where(inArray(tasks.status, statuses))
+        .orderBy(asc(tasks.position))
+        .for('update');
+
+      const sourceTasks = affectedTasks.filter((t) => t.status === task.status);
+      const targetTasks =
+        task.status === dto.targetStatus
+          ? sourceTasks
+          : affectedTasks.filter((t) => t.status === dto.targetStatus);
+
+      const maxTargetPosition =
+        task.status === dto.targetStatus
+          ? targetTasks.length - 1
+          : targetTasks.length;
+
+      if (dto.targetPosition < 0 || dto.targetPosition > maxTargetPosition) {
+        return { status: 'invalid-position', maxPosition: maxTargetPosition };
+      }
+
+      const nextPositions = new Map<
+        string,
+        { status: TaskStatus; position: number }
+      >();
+
+      if (task.status === dto.targetStatus) {
+        const ordered = [...sourceTasks];
+        const currentIndex = ordered.findIndex((t) => t.id === task.id);
+        const [moved] = ordered.splice(currentIndex, 1);
+        ordered.splice(dto.targetPosition, 0, moved);
+
+        ordered.forEach((t, index) => {
+          nextPositions.set(t.id, { status: task.status, position: index });
+        });
+      } else {
+        const source = sourceTasks.filter((t) => t.id !== task.id);
+        source.forEach((t, index) => {
+          nextPositions.set(t.id, { status: task.status, position: index });
+        });
+
+        const target = [...targetTasks];
+        target.splice(dto.targetPosition, 0, task);
+        target.forEach((t, index) => {
+          nextPositions.set(t.id, {
+            status: dto.targetStatus,
+            position: index,
+          });
+        });
+      }
+
+      const taskById = new Map(affectedTasks.map((t) => [t.id, t]));
+      const now = new Date();
+
+      for (const [id, next] of nextPositions) {
+        const current = taskById.get(id);
+
+        if (
+          !current ||
+          (current.status === next.status && current.position === next.position)
+        ) {
+          continue;
+        }
+
+        await tx
+          .update(tasks)
+          .set({
+            status: next.status,
+            position: next.position,
+            updatedAt: now,
+          })
+          .where(eq(tasks.id, id));
+      }
+
+      const updatedTasks = await tx
+        .select()
+        .from(tasks)
+        .where(inArray(tasks.status, statuses))
+        .orderBy(asc(tasks.status), asc(tasks.position));
+
+      return { status: 'ok', tasks: updatedTasks };
     });
   }
 }

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { CreateTaskDto } from './dto/create-task.dto.js';
+import { ReorderTaskDto } from './dto/reorder-task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { TasksService } from './tasks.service.js';
 
@@ -24,6 +25,12 @@ export class TasksController {
   @ApiOperation({ summary: 'List all tasks' })
   findAll() {
     return this.tasksService.findAll();
+  }
+
+  @Patch('reorder')
+  @ApiOperation({ summary: 'Reorder a task' })
+  reorder(@Body() dto: ReorderTaskDto) {
+    return this.tasksService.reorder(dto);
   }
 
   @Get(':id')
