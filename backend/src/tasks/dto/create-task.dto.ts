@@ -23,7 +23,8 @@ export class CreateTaskDto {
   @IsIn(taskStatuses)
   status?: TaskStatus;
 
+  @IsOptional()
   @IsInt()
   @Min(0)
-  position: number;
+  position?: number;
 }
