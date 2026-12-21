@@ -14,13 +14,15 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CircleX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useReorderTask, useTasks } from "../task.hooks";
 import { groupTasksByStatus, moveTask } from "../task.utils";
 import type { Task, TaskStatus } from "../types";
-import { KanbanColumn } from "./kanban-column";
+import { KanbanColumn, statusStyles } from "./kanban-column";
 import { TaskCardView } from "./task-card";
 
 const columns: { status: TaskStatus; title: string }[] = [
@@ -44,7 +46,6 @@ const measuringConfiguration = {
     strategy: MeasuringStrategy.BeforeDragging,
   },
 };
-
 
 function getDropTarget(
   tasks: Task[],
@@ -100,32 +101,52 @@ function boardsAreEqual(a: Task[], b: Task[]): boolean {
 
 function BoardHeading() {
   return (
-    <div>
-      <h1 className="text-lg font-semibold tracking-tight">Board</h1>
+    <div className="flex flex-col gap-1">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        Workspace
+      </p>
+      <h1 className="text-2xl font-semibold tracking-tight">Task board</h1>
       <p className="text-sm text-muted-foreground">
-        A quick overview of what is in motion.
+        Organize work, track progress, and keep things moving.
       </p>
     </div>
   );
 }
 
-function ColumnSkeleton({ title }: { title: string }) {
+function ColumnSkeleton({
+  title,
+  status,
+}: {
+  title: string;
+  status: TaskStatus;
+}) {
+  const style = statusStyles[status];
+
   return (
-    <section className="flex w-[min(85vw,320px)] shrink-0 flex-col rounded-2xl border bg-muted/40 p-3 lg:w-auto lg:flex-1">
+    <section
+      className={cn(
+        "flex min-h-[240px] w-[min(85vw,320px)] shrink-0 flex-col rounded-2xl border border-t-2 border-border/70 bg-muted/35 p-3 shadow-sm sm:w-[320px] lg:w-auto lg:flex-1",
+        style.accentClassName,
+      )}
+    >
       <div className="mb-3 flex items-center gap-2 px-1">
-        <span className="size-2.5 rounded-full bg-muted-foreground/20" />
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <Skeleton className="h-5 w-6 rounded-full" />
+        <Skeleton className="size-8 rounded-lg" />
+        <h2 className="flex-1 text-sm font-semibold tracking-tight">{title}</h2>
+        <Skeleton className="h-5 w-7 rounded-full" />
       </div>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         {[0, 1, 2].map((item) => (
-          <div key={item} className="rounded-xl border bg-card p-3.5">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="mt-2 h-3 w-full" />
+          <div
+            key={item}
+            className="rounded-xl border border-border/70 bg-card/80 p-3.5"
+          >
+            <Skeleton className="h-3.5 w-3/4" />
+            <Skeleton className="mt-2.5 h-3 w-full" />
             <Skeleton className="mt-1.5 h-3 w-5/6" />
           </div>
         ))}
       </div>
+      <Skeleton className="mt-3 h-9 w-full rounded-lg" />
     </section>
   );
 }
@@ -306,11 +327,15 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         <BoardHeading />
-        <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-1 sm:gap-4">
           {columns.map((column) => (
-            <ColumnSkeleton key={column.status} title={column.title} />
+            <ColumnSkeleton
+              key={column.status}
+              status={column.status}
+              title={column.title}
+            />
           ))}
         </div>
       </div>
@@ -319,13 +344,19 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
 
   if (isError) {
     return (
-      <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         <BoardHeading />
-        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/30 p-8 text-center">
-          <p className="text-sm font-medium">Could not load tasks</p>
-          <p className="mt-1 text-sm text-muted-foreground">{error.message}</p>
+        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/30 px-6 py-12 text-center">
+          <div className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <CircleX className="size-5" />
+          </div>
+          <p className="mt-3 text-sm font-medium">Could not load tasks</p>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            {error.message}
+          </p>
           <Button
             variant="outline"
+            size="sm"
             className="mt-4"
             onClick={() => void refetch()}
           >
@@ -337,7 +368,7 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <BoardHeading />
       <DndContext
         sensors={sensors}
@@ -348,7 +379,7 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-1 sm:gap-4">
           {columns.map((column) => (
             <KanbanColumn
               key={column.status}
@@ -374,8 +405,11 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
 
         <DragOverlay>
           {activeTask ? (
-            <div className="w-[min(85vw,296px)] rotate-2">
-              <TaskCardView task={activeTask} className="shadow-xl" />
+            <div className="w-[min(85vw,296px)] cursor-grabbing rotate-2">
+              <TaskCardView
+                task={activeTask}
+                className="shadow-2xl ring-2 ring-primary/20"
+              />
             </div>
           ) : null}
         </DragOverlay>

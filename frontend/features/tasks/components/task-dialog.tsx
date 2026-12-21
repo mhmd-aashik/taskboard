@@ -107,8 +107,8 @@ export function TaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader className="gap-1.5">
           <DialogTitle>{task ? "Edit task" : "Add task"}</DialogTitle>
           <DialogDescription>
             {task
@@ -117,7 +117,7 @@ export function TaskDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             <Label htmlFor="task-title">Title</Label>
             <Input
@@ -167,7 +167,12 @@ export function TaskDialog({
               disabled={isPending}
             >
               <SelectTrigger id="task-status" className="w-full">
-                <SelectValue />
+                <SelectValue>
+                  {(value) =>
+                    statusOptions.find((option) => option.value === value)
+                      ?.label ?? "Select status"
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {statusOptions.map((option) => (

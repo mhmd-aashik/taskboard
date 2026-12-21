@@ -1,14 +1,12 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 const THEME_STORAGE_KEY = "flowboard-theme";
 
 export function ThemeToggle() {
-  const [isDark, setIsDark] = useState(false);
-
   useEffect(() => {
     const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
     const prefersDark = window.matchMedia(
@@ -19,13 +17,12 @@ export function ThemeToggle() {
       : prefersDark;
 
     document.documentElement.classList.toggle("dark", shouldUseDark);
-    setIsDark(shouldUseDark);
   }, []);
 
   function toggleTheme() {
-    const nextIsDark = !isDark;
+    const nextIsDark =
+      !document.documentElement.classList.contains("dark");
 
-    setIsDark(nextIsDark);
     document.documentElement.classList.toggle("dark", nextIsDark);
     window.localStorage.setItem(
       THEME_STORAGE_KEY,
@@ -35,12 +32,15 @@ export function ThemeToggle() {
 
   return (
     <Button
-      variant="ghost"
+      variant="outline"
       size="icon"
       onClick={toggleTheme}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label="Toggle dark mode"
+      title="Toggle dark mode"
+      className="bg-background/60"
     >
-      {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+      <Sun className="hidden size-4 dark:block" />
+      <Moon className="size-4 dark:hidden" />
     </Button>
   );
 }

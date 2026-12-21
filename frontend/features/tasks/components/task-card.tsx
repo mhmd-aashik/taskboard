@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { Ellipsis, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { memo, useState, type ReactNode } from "react";
 import {
   AlertDialog,
@@ -31,24 +31,36 @@ type TaskCardViewProps = {
   task: Task;
   actions?: ReactNode;
   className?: string;
+  dragging?: boolean;
 };
 
-export function TaskCardView({ task, actions, className }: TaskCardViewProps) {
+export function TaskCardView({
+  task,
+  actions,
+  className,
+  dragging = false,
+}: TaskCardViewProps) {
   return (
     <article
       className={cn(
-        "rounded-xl border bg-card p-3.5 text-card-foreground shadow-sm transition-shadow hover:shadow-md",
+        "rounded-xl border border-border/70 bg-card p-3.5 text-card-foreground shadow-sm transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/25 hover:shadow-md",
+        dragging &&
+          "border-dashed border-primary/35 bg-muted/35 shadow-none",
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="line-clamp-2 text-sm font-medium leading-snug">
+      <div className="flex items-start gap-2">
+        <GripVertical
+          aria-hidden="true"
+          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/45 opacity-0 transition-opacity group-hover:opacity-100"
+        />
+        <h3 className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug">
           {task.title}
         </h3>
         {actions}
       </div>
       {task.description ? (
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
           {task.description}
         </p>
       ) : null}
@@ -58,9 +70,10 @@ export function TaskCardView({ task, actions, className }: TaskCardViewProps) {
 
 type TaskCardProps = {
   task: Task;
+  dragging?: boolean;
 };
 
-function TaskCardComponent({ task }: TaskCardProps) {
+function TaskCardComponent({ task, dragging = false }: TaskCardProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteTask = useDeleteTask();
@@ -69,6 +82,7 @@ function TaskCardComponent({ task }: TaskCardProps) {
     <>
       <TaskCardView
         task={task}
+        dragging={dragging}
         actions={
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -76,7 +90,7 @@ function TaskCardComponent({ task }: TaskCardProps) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="-mr-1 -mt-1 shrink-0 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="-mr-1 -mt-1 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:bg-background/70 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                   aria-label={`Actions for ${task.title}`}
                 />
               }
@@ -169,13 +183,13 @@ export function SortableTaskCard({
         touchAction: "none",
       }}
       className={cn(
-        "group cursor-grab touch-none active:cursor-grabbing",
+        "group cursor-grab touch-none rounded-xl active:cursor-grabbing",
         isDragging && "opacity-40",
       )}
       {...attributes}
       {...listeners}
     >
-      <TaskCard task={task} />
+      <TaskCard task={task} dragging={isDragging} />
     </div>
   );
 }
