@@ -6,6 +6,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Plus } from "lucide-react";
+import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,13 +24,23 @@ type KanbanColumnProps = {
   status: TaskStatus;
   tasks: Task[];
   onAddTask?: (status: TaskStatus) => void;
+  placeholder?: { task: Task; index: number } | null;
 };
+
+function TaskPlaceholder({ task }: { task: Task }) {
+  return (
+    <div className="rounded-xl border border-dashed border-primary/50 bg-primary/5 p-3.5 text-sm font-medium text-muted-foreground">
+      {task.title}
+    </div>
+  );
+}
 
 export function KanbanColumn({
   title,
   status,
   tasks,
   onAddTask,
+  placeholder,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: `column-${status}`,
@@ -63,7 +74,7 @@ export function KanbanColumn({
         strategy={verticalListSortingStrategy}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          {tasks.length === 0 ? (
+          {tasks.length === 0 && !placeholder ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center">
               <p className="text-sm font-medium">No tasks yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -71,9 +82,19 @@ export function KanbanColumn({
               </p>
             </div>
           ) : (
-            tasks.map((task) => (
-              <SortableTaskCard key={task.id} task={task} />
-            ))
+            <>
+              {tasks.map((task, index) => (
+                <Fragment key={task.id}>
+                  {placeholder && placeholder.index === index ? (
+                    <TaskPlaceholder task={placeholder.task} />
+                  ) : null}
+                  <SortableTaskCard task={task} />
+                </Fragment>
+              ))}
+              {placeholder && placeholder.index >= tasks.length ? (
+                <TaskPlaceholder task={placeholder.task} />
+              ) : null}
+            </>
           )}
         </div>
       </SortableContext>

@@ -205,6 +205,11 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
   const serverTasks = useMemo(() => data ?? [], [data]);
   const [boardTasks, setBoardTasks] = useState<Task[]>(serverTasks);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [crossColumnPreview, setCrossColumnPreview] = useState<{
+    taskId: string;
+    status: TaskStatus;
+    position: number;
+  } | null>(null);
   const dragSnapshotRef = useRef<Task[] | null>(null);
 
   useEffect(() => {
@@ -250,13 +255,51 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
 
   function handleDragStart(event: DragStartEvent) {
     dragSnapshotRef.current = boardTasks;
+    setCrossColumnPreview(null);
     setActiveTaskId(String(event.active.id));
   }
 
   function handleDragOver(event: DragOverEvent) {
-    previewDrop(
-      String(event.active.id),
-      event.over ? String(event.over.id) : null,
+    const snapshot = dragSnapshotRef.current;
+    const activeId = String(event.active.id);
+    const overId = event.over ? String(event.over.id) : null;
+
+    if (!snapshot || !overId) {
+      return;
+    }
+
+    const activeTask = snapshot.find((task) => task.id === activeId);
+    const target = getDropTarget(snapshot, overId);
+
+    if (!activeTask || !target) {
+      return;
+    }
+
+    if (target.status === activeTask.status) {
+      setCrossColumnPreview(null);
+      previewDrop(activeId, overId);
+      return;
+    }
+
+    setCrossColumnPreview((current) => {
+      if (
+        current &&
+        current.taskId === activeId &&
+        current.status === target.status &&
+        current.position === target.index
+      ) {
+        return current;
+      }
+
+      return {
+        taskId: activeId,
+        status: target.status,
+        position: target.index,
+      };
+    });
+
+    setBoardTasks((current) =>
+      boardsAreEqual(current, snapshot) ? current : snapshot,
     );
   }
 
@@ -270,6 +313,7 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
         setBoardTasks(snapshot);
       } else {
         const target = getDropTarget(snapshot, overId);
+
         if (target) {
           setBoardTasks((current) => {
             const next = moveTask(
@@ -280,11 +324,14 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
             );
             return boardsAreEqual(current, next) ? current : next;
           });
+        } else {
+          setBoardTasks(snapshot);
         }
       }
     }
 
     dragSnapshotRef.current = null;
+    setCrossColumnPreview(null);
     setActiveTaskId(null);
   }
 
@@ -295,6 +342,7 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
     }
 
     dragSnapshotRef.current = null;
+    setCrossColumnPreview(null);
     setActiveTaskId(null);
   }
 
@@ -350,6 +398,17 @@ export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
               status={column.status}
               tasks={tasksByStatus[column.status]}
               onAddTask={onAddTask}
+              placeholder={
+                crossColumnPreview &&
+                activeTask &&
+                crossColumnPreview.taskId === activeTask.id &&
+                crossColumnPreview.status === column.status
+                  ? {
+                      task: activeTask,
+                      index: crossColumnPreview.position,
+                    }
+                  : null
+              }
             />
           ))}
         </div>
