@@ -1,7 +1,9 @@
 "use client";
 
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,26 +22,54 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { useDeleteTask } from "../task.hooks";
 import type { Task } from "../types";
 import { TaskDialog } from "./task-dialog";
+
+type TaskCardViewProps = {
+  task: Task;
+  actions?: ReactNode;
+  className?: string;
+};
+
+export function TaskCardView({ task, actions, className }: TaskCardViewProps) {
+  return (
+    <article
+      className={cn(
+        "rounded-xl border bg-card p-3.5 text-card-foreground shadow-sm transition-shadow hover:shadow-md",
+        className,
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="line-clamp-2 text-sm font-medium leading-snug">
+          {task.title}
+        </h3>
+        {actions}
+      </div>
+      {task.description ? (
+        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          {task.description}
+        </p>
+      ) : null}
+    </article>
+  );
+}
 
 type TaskCardProps = {
   task: Task;
 };
 
-export function TaskCard({ task }: TaskCardProps) {
+function TaskCardComponent({ task }: TaskCardProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteTask = useDeleteTask();
 
   return (
     <>
-      <article className="group rounded-xl border bg-card p-3.5 text-card-foreground shadow-sm transition-shadow hover:shadow-md">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug">
-            {task.title}
-          </h3>
+      <TaskCardView
+        task={task}
+        actions={
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -68,19 +98,10 @@ export function TaskCard({ task }: TaskCardProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-        {task.description ? (
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-            {task.description}
-          </p>
-        ) : null}
-      </article>
-
-      <TaskDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        task={task}
+        }
       />
+
+      <TaskDialog open={editOpen} onOpenChange={setEditOpen} task={task} />
 
       <AlertDialog
         open={deleteOpen}
@@ -117,5 +138,40 @@ export function TaskCard({ task }: TaskCardProps) {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+export const TaskCard = memo(TaskCardComponent);
+
+export function SortableTaskCard({ task }: TaskCardProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: task.id,
+    data: { type: "task", status: task.status },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        touchAction: "none",
+      }}
+      className={cn(
+        "group cursor-grab touch-none active:cursor-grabbing",
+        isDragging && "opacity-40",
+      )}
+      {...attributes}
+      {...listeners}
+    >
+      <TaskCard task={task} />
+    </div>
   );
 }

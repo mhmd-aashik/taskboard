@@ -1,8 +1,16 @@
+"use client";
+
+import { useDndContext, useDroppable } from "@dnd-kit/core";
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { Task, TaskStatus } from "../types";
-import { TaskCard } from "./task-card";
+import { SortableTaskCard } from "./task-card";
 
 const statusDot: Record<TaskStatus, string> = {
   TODO: "bg-slate-400",
@@ -23,8 +31,22 @@ export function KanbanColumn({
   tasks,
   onAddTask,
 }: KanbanColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `column-${status}`,
+    data: { type: "column", status },
+  });
+  const { active, over } = useDndContext();
+  const isDropTarget =
+    active !== null && (isOver || over?.data.current?.status === status);
+
   return (
-    <section className="flex max-h-[calc(100vh-12rem)] w-[min(85vw,320px)] shrink-0 snap-start flex-col rounded-2xl border bg-muted/40 p-3 lg:w-auto lg:flex-1">
+    <section
+      ref={setNodeRef}
+      className={cn(
+        "flex max-h-[calc(100vh-12rem)] min-h-[240px] w-[min(85vw,320px)] shrink-0 snap-start flex-col rounded-2xl border bg-muted/40 p-3 transition-colors lg:w-auto lg:flex-1",
+        isDropTarget && "border-primary/50 bg-primary/5 ring-2 ring-primary/20",
+      )}
+    >
       <header className="mb-3 flex items-center gap-2 px-1">
         <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
         <h2 className="text-sm font-semibold">{title}</h2>
@@ -36,18 +58,25 @@ export function KanbanColumn({
         </Badge>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-        {tasks.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center">
-            <p className="text-sm font-medium">No tasks yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Add a task to get started.
-            </p>
-          </div>
-        ) : (
-          tasks.map((task) => <TaskCard key={task.id} task={task} />)
-        )}
-      </div>
+      <SortableContext
+        items={tasks.map((task) => task.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          {tasks.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center">
+              <p className="text-sm font-medium">No tasks yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Add a task to get started.
+              </p>
+            </div>
+          ) : (
+            tasks.map((task) => (
+              <SortableTaskCard key={task.id} task={task} />
+            ))
+          )}
+        </div>
+      </SortableContext>
 
       <Button
         variant="ghost"
