@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDeleteTask, useTasks } from "../task.hooks";
+import { useTasks } from "../task.hooks";
 import type { Task, TaskStatus } from "../types";
 import { KanbanColumn } from "./kanban-column";
 
@@ -12,6 +12,10 @@ const columns: { status: TaskStatus; title: string }[] = [
   { status: "IN_PROGRESS", title: "In Progress" },
   { status: "DONE", title: "Done" },
 ];
+
+type KanbanBoardProps = {
+  onAddTask?: (status: TaskStatus) => void;
+};
 
 function BoardHeading() {
   return (
@@ -45,9 +49,8 @@ function ColumnSkeleton({ title }: { title: string }) {
   );
 }
 
-export function KanbanBoard() {
+export function KanbanBoard({ onAddTask }: KanbanBoardProps) {
   const { data, isLoading, isError, error, refetch } = useTasks();
-  const deleteTask = useDeleteTask();
   const tasks = data ?? [];
 
   const tasksByStatus = useMemo(() => {
@@ -110,7 +113,7 @@ export function KanbanBoard() {
             title={column.title}
             status={column.status}
             tasks={tasksByStatus[column.status]}
-            onDeleteTask={(taskId) => deleteTask.mutate(taskId)}
+            onAddTask={onAddTask}
           />
         ))}
       </div>

@@ -14,14 +14,14 @@ type KanbanColumnProps = {
   title: string;
   status: TaskStatus;
   tasks: Task[];
-  onDeleteTask?: (taskId: string) => void;
+  onAddTask?: (status: TaskStatus) => void;
 };
 
 export function KanbanColumn({
   title,
   status,
   tasks,
-  onDeleteTask,
+  onAddTask,
 }: KanbanColumnProps) {
   return (
     <section className="flex max-h-[calc(100vh-12rem)] w-[min(85vw,320px)] shrink-0 snap-start flex-col rounded-2xl border bg-muted/40 p-3 lg:w-auto lg:flex-1">
@@ -45,15 +45,14 @@ export function KanbanColumn({
             </p>
           </div>
         ) : (
-          tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onDelete={onDeleteTask} />
-          ))
+          tasks.map((task) => <TaskCard key={task.id} task={task} />)
         )}
       </div>
 
       <Button
         variant="ghost"
         className="mt-3 w-full justify-start gap-2 border border-dashed text-muted-foreground hover:bg-background hover:text-foreground"
+        onClick={() => onAddTask?.(status)}
       >
         <Plus className="size-4" />
         Add Task
