@@ -13,9 +13,10 @@ import type { Task } from "../types";
 
 type TaskCardProps = {
   task: Task;
+  onDelete?: (taskId: string) => void;
 };
 
-export function TaskCard({ task }: TaskCardProps) {
+export function TaskCard({ task, onDelete }: TaskCardProps) {
   return (
     <article className="group rounded-xl border bg-card p-3.5 text-card-foreground shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start justify-between gap-2">
@@ -41,7 +42,10 @@ export function TaskCard({ task }: TaskCardProps) {
               Edit task
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive">
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => onDelete?.(task.id)}
+            >
               <Trash2 className="size-4" />
               Delete task
             </DropdownMenuItem>
